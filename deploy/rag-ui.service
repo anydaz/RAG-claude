@@ -1,0 +1,18 @@
+[Unit]
+Description=RAG UI (Next.js standalone)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=rag
+WorkingDirectory=/opt/rag-claude/ui/.next/standalone
+Environment=NODE_ENV=production
+Environment=PORT=3000
+Environment=HOSTNAME=127.0.0.1
+ExecStart=/usr/bin/node server.js
+Restart=on-failure
+RestartSec=5
+MemoryMax=384M
+
+[Install]
+WantedBy=multi-user.target
