@@ -10,6 +10,8 @@ nginx listens on port 80 and splits traffic:
 | `/api/*` | `127.0.0.1:8000` (prefix stripped) | `rag-backend` (uvicorn, 1 worker, `MemoryMax=512M`) |
 | `/*` | `127.0.0.1:3000` | `rag-ui` (`node server.js`, `MemoryMax=384M`) |
 
+Other apps on the VPS add locations through `/etc/nginx/default-site.d/*.conf`, which this site includes. Zodiac Volley's game server is at `/zodiac/` (its repo: `apps/server/deploy/`).
+
 The browser calls the backend on the same origin (`NEXT_PUBLIC_API_URL=<PUBLIC_URL>/api`), so CORS doesn't apply.
 `/api/ingest` returns 403 from outside. To re-index, run `curl -X POST http://127.0.0.1:8000/ingest` on the VPS.
 

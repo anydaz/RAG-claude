@@ -22,6 +22,7 @@ chown -R rag:rag "$APP_DIR"
 
 echo "== services"
 cp deploy/rag-backend.service deploy/rag-ui.service /etc/systemd/system/
+mkdir -p /etc/nginx/default-site.d  # locations added by other apps, see nginx.conf
 cp deploy/nginx.conf /etc/nginx/sites-available/rag-claude
 ln -sf /etc/nginx/sites-available/rag-claude /etc/nginx/sites-enabled/rag-claude
 rm -f /etc/nginx/sites-enabled/default
