@@ -34,3 +34,12 @@ class CalendarRepository:
             .execute()
         )
         return result.get("items", [])
+
+    def insert_event(self, body: dict) -> dict:
+        # sendUpdates="all" emails the invitation to every attendee.
+        return (
+            self._get_service()
+            .events()
+            .insert(calendarId="primary", body=body, sendUpdates="all")
+            .execute()
+        )

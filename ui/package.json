@@ -8,15 +8,18 @@
     "postbuild": "cp -r public .next/standalone/ && cp -r .next/static .next/standalone/.next/",
     "start": "node .next/standalone/server.js",
     "lint": "eslint",
-    "test": "jest"
+    "test": "jest",
+    "openui:prompt": "UPDATE_OPENUI_PROMPT=1 jest openuiPrompt"
   },
   "dependencies": {
+    "@openuidev/react-lang": "^1.2.1",
     "@tailwindcss/typography": "^0.5.20",
     "next": "16.2.9",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "react-markdown": "^10.1.0",
-    "remark-gfm": "^4.0.1"
+    "remark-gfm": "^4.0.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",

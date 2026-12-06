@@ -1,5 +1,5 @@
 from typing import Optional
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class ChatRequest(BaseModel):
@@ -25,6 +25,16 @@ class CalendarEvent(BaseModel):
 
 class CalendarEventsResponse(BaseModel):
     events: list[CalendarEvent]
+
+
+class CreateCalendarEventRequest(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$", description="YYYY-MM-DD")
+    start_time: str = Field(pattern=r"^\d{2}:\d{2}$", description="HH:MM, 24-hour")
+    duration_minutes: int = Field(ge=5, le=480)
+    time_zone: str = Field(min_length=1, description="IANA time zone, e.g. Asia/Jakarta")
+    attendees: list[str] = Field(default_factory=list)
+    description: Optional[str] = None
 
 
 class ChatResponse(BaseModel):
