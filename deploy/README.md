@@ -1,7 +1,8 @@
 # Deploying to the dalang.io VPS
 
 The VPS has no dedicated IP. dalang.io forwards only port 80, through the free
-subdomain `https://<name>.svc.dalang.io`. TLS is handled on their side.
+subdomain `https://<name>.svc.dalang.io` and the custom domain `https://andydarmawan.com`.
+TLS is handled on their side. Production builds use `PUBLIC_URL=https://andydarmawan.com`.
 nginx listens on port 80 and splits traffic:
 
 | Public path | Goes to | Process |
@@ -20,7 +21,10 @@ tailscale up            # open the printed URL and log in to the same tailnet as
 tailscale ip -4         # the address to SSH to
 ```
 
+The image ships without an SSH server, so install one too:
+`apt-get install -y openssh-server && systemctl enable --now ssh`.
 Add the deployer's public key to `/root/.ssh/authorized_keys`, then connect with `ssh root@<tailscale-ip>`.
+Port 22 is only reachable over Tailscale.
 
 ## 2. Server setup (one-time, as root)
 
@@ -36,11 +40,13 @@ cp /opt/rag-claude/backend/.env.example /opt/rag-claude/backend/.env   # set DEE
 chmod 600 /opt/rag-claude/backend/.env
 ```
 
+Only one nginx site may be the `default_server`. Disable any other site in `/etc/nginx/sites-enabled/` before the first deploy.
+
 ## 3. Deploy and update
 
 ```bash
 cd /opt/rag-claude && git pull
-PUBLIC_URL=https://<name>.svc.dalang.io ./deploy/deploy.sh
+PUBLIC_URL=https://andydarmawan.com ./deploy/deploy.sh
 ```
 
 The script creates a fresh venv, runs `npm ci` and builds the UI, installs the systemd units and the nginx site, restarts everything, checks `/api/health`, and prints the top RSS processes.
@@ -54,17 +60,18 @@ The script creates a fresh venv, runs `npm ci` and builds the UI, installs the s
 
 ## 5. Rollback
 
-The old setup is stopped, not deleted. Before the first deploy, record how it ran
-(`ps aux`, `systemctl list-units --type=service`, `pm2 ls`, `docker ps`) and back up its directory, venv and `.env`.
-
 - **Code rollback:**
   ```bash
   cd /opt/rag-claude && git checkout <previous-sha>
-  PUBLIC_URL=... ./deploy/deploy.sh
+  PUBLIC_URL=https://andydarmawan.com ./deploy/deploy.sh
   ```
-- **Full rollback to the old setup:**
+- **Full rollback to the pre-2026-12-06 setup:** the old app runs from `/root/RAG-claude` under pm2 (`rag-api`, `rag-ui`). It is stopped but left intact. Its configs are backed up in `/root/rag-backup-20261206/`.
   ```bash
   systemctl disable --now rag-backend rag-ui
   rm /etc/nginx/sites-enabled/rag-claude
+  cp /root/rag-backup-20261206/nginx-conf /etc/nginx/sites-enabled/conf
+  nginx -t && systemctl reload nginx
+  systemctl enable --now pm2-root
+  export NVM_DIR=$HOME/.nvm; . $NVM_DIR/nvm.sh; pm2 resurrect   # or: pm2 start all
   ```
-  Then restore the backed-up nginx config and restart the old services the way they were recorded.
+  Downtime is about 10 seconds. The old backend re-downloads its embedding model on first start, because the pip/uv caches were cleared.
