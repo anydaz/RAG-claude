@@ -74,4 +74,4 @@ The script creates a fresh venv, runs `npm ci` and builds the UI, installs the s
   systemctl enable --now pm2-root
   export NVM_DIR=$HOME/.nvm; . $NVM_DIR/nvm.sh; pm2 resurrect   # or: pm2 start all
   ```
-  Downtime is about 10 seconds. The old backend re-downloads its embedding model on first start, because the pip/uv caches were cleared.
+  Downtime is about 10 seconds. The old venv and the Hugging Face model cache are still in place.
