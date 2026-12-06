@@ -1,7 +1,8 @@
 from typing import Optional
-from fastapi import APIRouter, Query
-from app.models.schemas import CalendarEvent, CalendarEventsResponse
-from app.services.calendar_service import CalendarService
+from fastapi import APIRouter, HTTPException, Query
+from googleapiclient.errors import HttpError
+from app.models.schemas import CalendarEvent, CalendarEventsResponse, CreateCalendarEventRequest
+from app.services.calendar_service import CalendarService, InvalidMeetingTimeError
 
 router = APIRouter(prefix="/calendar", tags=["calendar"])
 
@@ -16,3 +17,16 @@ def list_events(
     items = _calendar_service.list_events(max_results=max_results, time_min=time_min)
     events = [CalendarEvent(**item) for item in items]
     return CalendarEventsResponse(events=events)
+
+
+@router.post("/events", response_model=CalendarEvent, status_code=201)
+def create_event(request: CreateCalendarEventRequest) -> CalendarEvent:
+    try:
+        item = _calendar_service.create_event(request)
+    except InvalidMeetingTimeError as exc:
+        raise HTTPException(status_code=422, detail=f"Invalid meeting date or time: {exc}") from exc
+    except (FileNotFoundError, ValueError) as exc:
+        raise HTTPException(status_code=503, detail="Calendar is not connected.") from exc
+    except HttpError as exc:
+        raise HTTPException(status_code=502, detail=f"Google Calendar rejected the event: {exc.reason}") from exc
+    return CalendarEvent(**item)
