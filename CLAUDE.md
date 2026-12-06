@@ -186,6 +186,7 @@ Tests live in `backend/tests/`. Configuration is in `backend/pytest.ini`.
 | `tests/test_document_repository.py` | BM25 `add_documents`, `clear`, `query`, and `count` |
 | `tests/test_rag_service.py` | Context budget and recall regression on the real `data/` documents |
 | `tests/test_api.py` | FastAPI endpoint integration tests (ChatService fully mocked) |
+| `tests/test_calendar.py` | Meeting event body, `POST /calendar/events` error mapping, calendar agent prompt |
 | `tests/conftest.py` | Shared fixtures (`mock_chat_service`, `test_client`) |
 
 ### Running frontend tests
@@ -204,3 +205,27 @@ Tests live in `ui/src/__tests__/`. Configuration is in `ui/jest.config.ts`; the 
 | `src/__tests__/ChatMessage.test.tsx` | User/assistant alignment, content rendering, timestamp display |
 | `src/__tests__/LoadingIndicator.test.tsx` | Three animated dots rendered |
 | `src/__tests__/ThemeToggle.test.tsx` | Dark class toggling on `document.documentElement` |
+| `src/__tests__/MeetingForm.test.tsx` | Prefill, submit, error and disabled states of the meeting form |
+| `src/__tests__/splitOpenUI.test.ts` | Splitting chat text from ```` ```openui-lang ```` fences |
+| `src/__tests__/openuiPrompt.test.ts` | Backend OpenUI prompt matches the UI component library |
+
+## Meeting scheduling (OpenUI generative UI)
+
+New meetings are created through an interactive form the calendar agent renders in chat with
+[OpenUI](https://openui.com) (`@openuidev/react-lang`, inline mode):
+
+1. The calendar agent (`backend/app/agents/calendar_agent.py`) replies with text plus an
+   ```` ```openui-lang ```` block such as `root = MeetingForm("Intro call", "2026-12-08", "10:00", 30, ["sam@example.com"])`.
+   Its `create_calendar_event` tool is removed, so the model never creates meetings itself.
+2. `ChatMessage` splits the message (`ui/src/lib/splitOpenUI.ts`): text → markdown, program → `<Renderer>` with
+   `ui/src/lib/openui/meetingLibrary.tsx`, which maps `MeetingForm` to `ui/src/components/MeetingForm.tsx`.
+3. Submitting the form calls `POST /calendar/events` (controller → `CalendarService.create_event` →
+   `CalendarRepository.insert_event`, invitations sent to attendees) using the browser's time zone.
+
+The OpenUI language prompt the agent uses (`backend/app/agents/prompts/openui_meeting.md`) is generated from the UI
+library. After changing `meetingLibrary.tsx`, run `cd ui && npm run openui:prompt`; `openuiPrompt.test.ts` fails if they drift.
+Install UI deps with `OPENUI_TELEMETRY_DISABLED=1` to skip OpenUI's install-time telemetry.
+
+
+<!-- BEGIN MULTICA-RUNTIME (auto-managed; do not edit) -->
+<!-- MULTICA-RUNTIME original-boundary: "\n" -->

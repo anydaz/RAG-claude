@@ -1,4 +1,5 @@
 import os
+from datetime import date
 from typing import List
 
 from google.auth.transport.requests import Request
@@ -10,6 +11,32 @@ from app.llm import build_llm, to_lc_messages
 _BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 _TOKEN_PATH = os.path.join(_BACKEND_DIR, "token.json")
 _CALENDAR_SCOPES = ["https://www.googleapis.com/auth/calendar"]
+
+# Generated from the UI's OpenUI component library (ui: `npm run openui:prompt`).
+_OPENUI_PROMPT_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "prompts", "openui_meeting.md")
+
+# New meetings are created by the user submitting the MeetingForm, never by the model.
+_EXCLUDED_TOOLS = {"create_calendar_event"}
+
+CALENDAR_SYSTEM_PROMPT = """You manage the owner's Google Calendar. Today's date: {today}.
+
+To schedule a NEW meeting, do not create it yourself. Reply with one short sentence and a MeetingForm
+prefilled with every detail the user has given (resolve relative dates like "next Tuesday" to YYYY-MM-DD).
+The user reviews, edits and submits the form, which creates the event. If the user adds or changes details,
+reply with an updated complete MeetingForm.
+
+For anything else (finding, listing, moving, updating or deleting events) use your tools and answer in plain text.
+
+{openui_prompt}"""
+
+
+def _load_openui_prompt() -> str:
+    with open(_OPENUI_PROMPT_PATH, encoding="utf-8") as f:
+        return f.read()
+
+
+def build_system_prompt() -> str:
+    return CALENDAR_SYSTEM_PROMPT.format(today=date.today().isoformat(), openui_prompt=_load_openui_prompt())
 
 
 class CalendarAgent:
@@ -30,7 +57,7 @@ class CalendarAgent:
 
         api_resource = build_calendar_service(credentials=creds)
         toolkit = CalendarToolkit(api_resource=api_resource)
-        tools = toolkit.get_tools()
+        tools = [t for t in toolkit.get_tools() if t.name not in _EXCLUDED_TOOLS]
         self._tool_map = {t.name: t for t in tools}
         return build_llm().bind_tools(tools)
 
@@ -42,7 +69,7 @@ class CalendarAgent:
     def run(self, messages: List[dict]) -> str:
         llm = self._get_llm()
 
-        lc_messages = to_lc_messages(messages)
+        lc_messages = to_lc_messages(messages, system=build_system_prompt())
 
         while True:
             response = llm.invoke(lc_messages)
