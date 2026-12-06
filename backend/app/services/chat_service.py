@@ -1,21 +1,23 @@
 import os
 from typing import Generator
 
-from app.repositories.vector_repository import VectorRepository
+from app.repositories.document_repository import DocumentRepository
 from app.services.rag_service import RAGService
 from app.agents.chat_agent import ChatAgent
 
 
+def _data_path() -> str:
+    return os.getenv("DATA_PATH", "../data")
+
+
 class ChatService:
     def __init__(self):
-        self._vector_repo = VectorRepository()
-        self._rag_service = RAGService(self._vector_repo)
+        self._rag_service = RAGService(DocumentRepository())
         self._chat_agent = ChatAgent(self._rag_service)
 
-        if self._vector_repo.count() == 0:
-            data_path = os.getenv("DATA_PATH", "../data")
-            if os.path.isdir(data_path):
-                self._rag_service.ingest_from_path(data_path)
+        # The index lives in memory, so build it from the source documents on startup.
+        if os.path.isdir(_data_path()):
+            self.ingest()
 
     def chat(self, message: str, thread_id: str) -> str:
         return self._chat_agent.run(message, thread_id)
@@ -27,5 +29,4 @@ class ChatService:
         return self._chat_agent.get_graph_image()
 
     def ingest(self) -> int:
-        data_path = os.getenv("DATA_PATH", "../data")
-        return self._rag_service.ingest_from_path(data_path)
+        return self._rag_service.ingest_from_path(_data_path())

@@ -4,8 +4,6 @@ from typing import List
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 from langchain_core.messages import ToolMessage
-from langchain_google_community.calendar.toolkit import CalendarToolkit
-from langchain_google_community.calendar.utils import build_calendar_service
 
 from app.llm import build_llm, to_lc_messages
 
@@ -20,6 +18,10 @@ class CalendarAgent:
         self._tool_map: dict = {}
 
     def _build_llm(self):
+        # Imported lazily: the Google toolkit is heavy and only needed for calendar requests.
+        from langchain_google_community.calendar.toolkit import CalendarToolkit
+        from langchain_google_community.calendar.utils import build_calendar_service
+
         creds = None
         if os.path.exists(_TOKEN_PATH):
             creds = Credentials.from_authorized_user_file(_TOKEN_PATH, _CALENDAR_SCOPES)

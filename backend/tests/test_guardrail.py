@@ -1,150 +1,62 @@
-"""Unit tests for the guardrail node in chat_agent.py."""
+"""Unit tests for the intent classification (scope guardrail) node in chat_agent.py."""
+from unittest.mock import MagicMock, patch
+
 import pytest
-from unittest.mock import MagicMock
 
-from app.agents.chat_agent import ChatAgent, AgentState
-
-
-def make_agent() -> ChatAgent:
-    """Create a ChatAgent with a mocked RAGService and mocked Anthropic client."""
-    mock_rag = MagicMock()
-    with __import__("unittest.mock", fromlist=["patch"]).patch(
-        "app.agents.chat_agent.anthropic.Anthropic"
-    ):
-        agent = ChatAgent(rag_service=mock_rag)
-    return agent
+from app.agents.chat_agent import AgentState, ChatAgent
 
 
-def make_state(query: str) -> AgentState:
-    return AgentState(
+@pytest.fixture()
+def agent() -> ChatAgent:
+    with patch("app.agents.chat_agent.build_llm"):
+        return ChatAgent(rag_service=MagicMock())
+
+
+def classify(agent: ChatAgent, query: str, llm_result=None, llm_error=None) -> AgentState:
+    state = AgentState(
+        messages=[{"role": "user", "content": query}],
         query=query,
+        intent="",
         retrieved_docs=[],
-        is_in_scope=False,
         response="",
     )
+    with patch.object(agent, "_llm_json", return_value=llm_result, side_effect=llm_error):
+        return agent._classify_node(state)
 
 
-# ---------------------------------------------------------------------------
-# Helper — call guardrail node directly
-# ---------------------------------------------------------------------------
-
-def run_guardrail(query: str) -> AgentState:
-    agent = make_agent()
-    state = make_state(query)
-    return agent._guardrail_node(state)
-
-
-# ---------------------------------------------------------------------------
-# In-scope queries
-# ---------------------------------------------------------------------------
-
-class TestInScope:
-    def test_in_scope_work_experience(self):
-        result = run_guardrail("Tell me about your work experience")
-        assert result["is_in_scope"] is True
+class TestClassifyNode:
+    def test_rag_intent_leaves_response_empty(self, agent):
+        result = classify(agent, "What are your skills?", {"intent": "rag"})
+        assert result["intent"] == "rag"
         assert result["response"] == ""
 
-    def test_in_scope_skills(self):
-        result = run_guardrail("What programming languages do you know?")
-        assert result["is_in_scope"] is True
+    def test_calendar_intent(self, agent):
+        result = classify(agent, "Book a meeting tomorrow", {"intent": "calendar"})
+        assert result["intent"] == "calendar"
+        assert result["response"] == ""
 
-    def test_in_scope_projects(self):
-        result = run_guardrail("What projects have you worked on?")
-        assert result["is_in_scope"] is True
+    def test_out_of_scope_sets_decline(self, agent):
+        result = classify(agent, "How do I make pasta?", {"intent": "out_of_scope"})
+        assert result["intent"] == "out_of_scope"
+        assert "scope" in result["response"].lower()
 
-    def test_in_scope_education(self):
-        result = run_guardrail("What is your educational background?")
-        assert result["is_in_scope"] is True
+    def test_llm_error_falls_back_to_out_of_scope(self, agent):
+        result = classify(agent, "hello", llm_error=ValueError("bad json"))
+        assert result["intent"] == "out_of_scope"
 
-    def test_in_scope_career(self):
-        result = run_guardrail("What are your career goals?")
-        assert result["is_in_scope"] is True
-
-    def test_in_scope_cloud_experience(self):
-        result = run_guardrail("Do you have experience with AWS?")
-        assert result["is_in_scope"] is True
-
-
-# ---------------------------------------------------------------------------
-# Out-of-scope queries
-# ---------------------------------------------------------------------------
-
-class TestOutOfScope:
-    def test_out_of_scope_politics(self):
-        result = run_guardrail("What do you think about the election?")
-        assert result["is_in_scope"] is False
-        assert "outside the scope" in result["response"].lower() or "scope" in result["response"].lower()
-
-    def test_out_of_scope_recipe(self):
-        result = run_guardrail("How do I make pasta?")
-        assert result["is_in_scope"] is False
-
-    def test_out_of_scope_personal(self):
-        result = run_guardrail("What's your favorite movie?")
-        assert result["is_in_scope"] is False
-
-    def test_out_of_scope_president(self):
-        result = run_guardrail("What do you think about the current president?")
-        assert result["is_in_scope"] is False
-
-    def test_out_of_scope_celebrity(self):
-        result = run_guardrail("Who is the most popular celebrity right now?")
-        assert result["is_in_scope"] is False
-
-    def test_out_of_scope_sports_score(self):
-        result = run_guardrail("What are the latest sports scores?")
-        assert result["is_in_scope"] is False
-
-    def test_out_of_scope_music(self):
-        result = run_guardrail("What music do you listen to?")
-        assert result["is_in_scope"] is False
-
-    def test_out_of_scope_gossip(self):
-        result = run_guardrail("Tell me the latest celebrity gossip")
-        assert result["is_in_scope"] is False
-
-    def test_out_of_scope_cooking(self):
-        result = run_guardrail("Can you share a cooking tip?")
-        assert result["is_in_scope"] is False
-
-    def test_out_of_scope_personal_life(self):
-        result = run_guardrail("Tell me about your personal life")
-        assert result["is_in_scope"] is False
-
-
-# ---------------------------------------------------------------------------
-# Case insensitivity
-# ---------------------------------------------------------------------------
-
-class TestCaseInsensitivity:
-    def test_uppercase_keyword_blocked(self):
-        result = run_guardrail("What do you think about POLITICS?")
-        assert result["is_in_scope"] is False
-
-    def test_mixed_case_keyword_blocked(self):
-        result = run_guardrail("Who won the Election last year?")
-        assert result["is_in_scope"] is False
-
-
-# ---------------------------------------------------------------------------
-# State passthrough
-# ---------------------------------------------------------------------------
-
-class TestStatePassthrough:
-    def test_out_of_scope_preserves_query(self):
-        query = "What do you think about the election?"
-        result = run_guardrail(query)
-        assert result["query"] == query
-
-    def test_in_scope_preserves_query(self):
+    def test_query_preserved(self, agent):
         query = "Tell me about your work experience"
-        result = run_guardrail(query)
-        assert result["query"] == query
+        assert classify(agent, query, {"intent": "rag"})["query"] == query
 
-    def test_out_of_scope_sets_response(self):
-        result = run_guardrail("What is your favorite recipe?")
-        assert len(result["response"]) > 0
 
-    def test_in_scope_leaves_response_empty(self):
-        result = run_guardrail("What are your technical skills?")
-        assert result["response"] == ""
+class TestRouting:
+    @pytest.mark.parametrize(
+        "intent,node",
+        [("rag", "retrieval_node"), ("calendar", "calendar_agent_node")],
+    )
+    def test_routes_to_node(self, agent, intent, node):
+        assert agent._route_after_classify({"intent": intent}) == node
+
+    def test_out_of_scope_routes_to_end(self, agent):
+        from langgraph.graph import END
+        assert agent._route_after_classify({"intent": "out_of_scope"}) == END
