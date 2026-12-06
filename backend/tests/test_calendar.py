@@ -9,6 +9,7 @@ from googleapiclient.errors import HttpError
 from app.agents.calendar_agent import build_system_prompt
 from app.controllers import calendar_controller
 from app.models.schemas import CreateCalendarEventRequest
+from app.repositories.google_credentials_repository import CalendarAuthError
 from app.services.calendar_service import CalendarService, InvalidMeetingTimeError, build_event_body
 
 VALID = {
@@ -86,7 +87,7 @@ class TestCreateEventEndpoint:
 
     def test_missing_credentials_is_503(self, client_and_service):
         client, service = client_and_service
-        service.create_event.side_effect = FileNotFoundError("token.json")
+        service.create_event.side_effect = CalendarAuthError("token missing")
         assert client.post("/calendar/events", json=VALID).status_code == 503
 
     def test_google_error_is_502(self, client_and_service):

@@ -7,6 +7,7 @@ docx2txt>=0.8
 python-dotenv>=1.0.0
 pydantic>=2.0.0
 google-api-python-client>=2.100.0
+google-auth-oauthlib>=1.0.0
 langchain-google-community[calendar]>=2.0.0
 apscheduler>=3.10.0
 langchain-openai>=0.1.0
