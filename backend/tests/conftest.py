@@ -1,7 +1,12 @@
 """Shared pytest fixtures for backend tests."""
+import os
+
 import pytest
 from unittest.mock import MagicMock, patch
 from fastapi.testclient import TestClient
+
+# The LLM client is built at import time; tests never call it, but it needs a key.
+os.environ.setdefault("DEEPSEEK_API_KEY", "test-key")
 
 
 @pytest.fixture()
@@ -22,7 +27,7 @@ def test_client(mock_chat_service):
     force a re-import to pick up the mock.
     """
     with patch(
-        "app.controllers.chat_controller.ChatService",
+        "app.services.chat_service.ChatService",
         return_value=mock_chat_service,
     ):
         # Re-import so the module-level ``_chat_service`` uses our mock.
