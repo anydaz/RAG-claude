@@ -2,7 +2,7 @@
 
 ## 1. Overview
 
-The application is a RAG-powered professional chatbot that answers questions about a job candidate's background. The system ingests PDF/DOCX documents into a ChromaDB vector store, retrieves relevant chunks using semantic search, and generates answers via Claude (claude-sonnet-4-6). A guardrail layer blocks off-topic queries before any retrieval or generation occurs.
+The application is a RAG-powered professional chatbot that answers questions about a job candidate's background. The system ingests PDF/DOCX documents into an in-memory store, retrieves relevant chunks with BM25 keyword search, and generates answers via Claude (claude-sonnet-4-6). A guardrail layer blocks off-topic queries before any retrieval or generation occurs.
 
 **Stack under test:**
 
@@ -10,7 +10,7 @@ The application is a RAG-powered professional chatbot that answers questions abo
 |---|---|
 | Backend API | FastAPI |
 | Agent / Workflow | LangGraph StateGraph |
-| Vector store | ChromaDB + SentenceTransformer embeddings |
+| Retrieval | In-memory BM25 (`rank-bm25`) |
 | LLM | Anthropic Claude claude-sonnet-4-6 |
 | Frontend | Next.js 16, React 19, TypeScript, Tailwind CSS v4 |
 
@@ -39,25 +39,28 @@ The application is a RAG-powered professional chatbot that answers questions abo
 | | PDF file → parses pages and returns dicts with `text`, `source`, `type` |
 | | DOCX file → parses and returns dicts with correct fields |
 
-### 2.2 `chat_agent.py` — guardrail node
+### 2.2 `chat_agent.py` — intent classification (scope guardrail)
 
-The `_guardrail_node` is a method on `ChatAgent`, but its logic only uses the `query` field of the state dict and the `OUT_OF_SCOPE_KEYWORDS` list. Tests call it by constructing a minimal `ChatAgent` with a mocked `RAGService` and invoking `_guardrail_node` directly.
+`_classify_node` asks the LLM for an intent (`rag`, `calendar`, `out_of_scope`). Tests build a `ChatAgent` with `build_llm` and `RAGService` mocked, stub `_llm_json`, and call `_classify_node` / `_route_after_classify` directly.
 
-| Case | Input | Expected `is_in_scope` |
+| Case | LLM result | Expected |
 |---|---|---|
-| Work-experience question | "Tell me about your work experience" | `True` |
-| Skills question | "What programming languages do you know?" | `True` |
-| Projects question | "What projects have you worked on?" | `True` |
-| Politics | "What do you think about the election?" | `False` |
-| Recipe | "How do I make pasta?" | `False` |
-| Personal life | "What's your favorite movie?" | `False` |
+| Professional question | `{"intent": "rag"}` | `intent == "rag"`, empty response, routes to `retrieval_node` |
+| Calendar request | `{"intent": "calendar"}` | routes to `calendar_agent_node` |
+| Off-topic | `{"intent": "out_of_scope"}` | polite decline response, routes to `END` |
+| LLM returns invalid JSON | raises | falls back to `out_of_scope` |
 
-### 2.3 `vector_repository.py` — `VectorRepository`
+### 2.3 `document_repository.py` — `DocumentRepository`
 
-Tests use a temp ChromaDB path (`tmp_path` pytest fixture + `monkeypatch`) to avoid polluting the real store and to allow parallel test runs.
+In-memory store, so each test uses a fresh instance.
 
 | Method | Case |
 |---|---|
+| `count()` | Fresh repository → returns `0`; after adding N documents → N; same id twice → upserted |
+| `clear()` | Empties the store; `query()` then returns `[]` |
+| `query()` | Returns `text`, `metadata`, `score`; best keyword match ranks first; case-insensitive; respects `n_results` |
+
+---|---|
 | `count()` | Fresh collection → returns `0` |
 | `add_documents()` + `count()` | After adding N documents → count returns N |
 | `add_documents()` + `query()` | Added document text is returned as a query result for a semantically similar query |
@@ -66,7 +69,7 @@ Tests use a temp ChromaDB path (`tmp_path` pytest fixture + `monkeypatch`) to av
 
 ## 3. Backend Integration Tests
 
-Endpoint base path: `http://testserver` via FastAPI `TestClient`. `ChatService.__init__` and `ChatService.chat` are mocked to eliminate ChromaDB initialisation and LLM calls.
+Endpoint base path: `http://testserver` via FastAPI `TestClient`. `ChatService.__init__` and `ChatService.chat` are mocked to eliminate document ingestion and LLM calls.
 
 | Endpoint | Method | Case | Expected Status | Expected Body |
 |---|---|---|---|---|

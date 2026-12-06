@@ -14,7 +14,7 @@ def make_client(chat_return: str = "Mocked response.", ingest_return: int = 5):
     mock_service.chat.return_value = chat_return
     mock_service.ingest.return_value = ingest_return
 
-    with patch("app.controllers.chat_controller.ChatService", return_value=mock_service):
+    with patch("app.services.chat_service.ChatService", return_value=mock_service):
         import importlib
         import app.controllers.chat_controller as ctrl
 
@@ -52,24 +52,24 @@ class TestHealthEndpoint:
 class TestChatEndpoint:
     def test_valid_message_returns_200(self):
         client, _ = make_client()
-        response = client.post("/chat", json={"message": "Tell me about your experience"})
+        response = client.post("/chat", json={"message": "Tell me about your experience", "thread_id": "t1"})
         assert response.status_code == 200
 
     def test_valid_message_returns_response_field(self):
         client, _ = make_client(chat_return="I have 5 years of experience.")
-        response = client.post("/chat", json={"message": "Tell me about your experience"})
+        response = client.post("/chat", json={"message": "Tell me about your experience", "thread_id": "t1"})
         data = response.json()
         assert "response" in data
 
     def test_valid_message_response_content(self):
         client, _ = make_client(chat_return="I have 5 years of experience.")
-        response = client.post("/chat", json={"message": "Tell me about your experience"})
+        response = client.post("/chat", json={"message": "Tell me about your experience", "thread_id": "t1"})
         assert response.json()["response"] == "I have 5 years of experience."
 
     def test_chat_service_chat_called_with_message(self):
         client, mock_service = make_client()
-        client.post("/chat", json={"message": "What are your skills?"})
-        mock_service.chat.assert_called_once_with("What are your skills?")
+        client.post("/chat", json={"message": "What are your skills?", "thread_id": "t1"})
+        mock_service.chat.assert_called_once_with("What are your skills?", "t1")
 
     def test_out_of_scope_message_returns_200(self):
         decline = (
@@ -78,7 +78,7 @@ class TestChatEndpoint:
             "technical skills, and career-related topics."
         )
         client, _ = make_client(chat_return=decline)
-        response = client.post("/chat", json={"message": "What do you think about the election?"})
+        response = client.post("/chat", json={"message": "What do you think about the election?", "thread_id": "t1"})
         assert response.status_code == 200
 
     def test_out_of_scope_response_contains_decline(self):
@@ -86,7 +86,7 @@ class TestChatEndpoint:
             "I'm sorry, that topic is outside the scope of what I can help with."
         )
         client, _ = make_client(chat_return=decline)
-        response = client.post("/chat", json={"message": "What do you think about the election?"})
+        response = client.post("/chat", json={"message": "What do you think about the election?", "thread_id": "t1"})
         assert "scope" in response.json()["response"].lower()
 
     def test_missing_message_field_returns_422(self):

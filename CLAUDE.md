@@ -78,11 +78,11 @@ app/
 ├── controllers/
 │   └── chat_controller.py         # HTTP routes: POST /chat, POST /ingest, GET /health
 ├── services/
-│   ├── chat_service.py            # Orchestrates RAGService + ChatAgent; auto-ingests on startup
-│   ├── rag_service.py             # ingest_from_path(), retrieve() — bridges ingestion and vector store
+│   ├── chat_service.py            # Orchestrates RAGService + ChatAgent; builds the in-memory index on startup
+│   ├── rag_service.py             # ingest_from_path(), retrieve() — bridges ingestion and document store
 │   └── ingestion_service.py       # load_documents() (PDF/DOCX), chunk_documents()
 ├── repositories/
-│   └── vector_repository.py       # ChromaDB PersistentClient; add_documents(), query(), count()
+│   └── document_repository.py     # In-memory BM25 store (rank-bm25); add_documents(), clear(), query(), count()
 ├── agents/
 │   └── chat_agent.py              # LangGraph StateGraph agent (see flow below)
 └── models/
@@ -118,7 +118,6 @@ guardrail_node   — keyword-based scope check (blocks politics, entertainment, 
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `ANTHROPIC_API_KEY` | — | Required. Claude API key. |
-| `CHROMA_DB_PATH` | `./chroma_db` | Path for ChromaDB persistent storage. |
 | `DATA_PATH` | `../data` | Directory containing PDF/DOCX source documents. |
 
 ## Frontend Structure
@@ -183,8 +182,8 @@ Tests live in `backend/tests/`. Configuration is in `backend/pytest.ini`.
 | File | What it covers |
 |---|---|
 | `tests/test_ingestion_service.py` | `chunk_documents()` and `load_documents()` unit tests |
-| `tests/test_guardrail.py` | `_guardrail_node` keyword detection (in-scope and out-of-scope) |
-| `tests/test_vector_repository.py` | ChromaDB `add_documents`, `query`, and `count` (uses temp path) |
+| `tests/test_guardrail.py` | `_classify_node` intent classification and routing (LLM mocked) |
+| `tests/test_document_repository.py` | BM25 `add_documents`, `clear`, `query`, and `count` |
 | `tests/test_api.py` | FastAPI endpoint integration tests (ChatService fully mocked) |
 | `tests/conftest.py` | Shared fixtures (`mock_chat_service`, `test_client`) |
 
