@@ -1,0 +1,15 @@
+[Unit]
+Description=RAG backend (FastAPI)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=rag
+WorkingDirectory=/opt/rag-claude/backend
+ExecStart=/opt/rag-claude/backend/venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1
+Restart=on-failure
+RestartSec=5
+MemoryMax=512M
+
+[Install]
+WantedBy=multi-user.target
