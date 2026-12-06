@@ -55,7 +55,10 @@ The script creates a fresh venv, runs `npm ci` and builds the UI, installs the s
 
 - `curl http://127.0.0.1/api/health`
 - Open the subdomain and ask "Where did Andy study?" and "What's Andy's work history?"
-- Memory: `ps -eo rss,cmd --sort=-rss | head`, `systemctl status rag-backend rag-ui` (look at the `Memory:` line), `free -m`
+- Memory: `ps -eo rss,cmd --sort=-rss | head`, `systemctl status rag-backend rag-ui` (look at the `Memory:` line), `free -m`.
+  The dalang.io dashboard counts page cache as used memory. A deploy fills ~4 GB of cache (pip, npm, next build), so `deploy.sh`
+  releases it at the end. If the dashboard climbs later, check `free -m`: only `used` matters; `buff/cache` is reclaimable
+  (`sync; echo 1 > /proc/sys/vm/drop_caches` clears it).
 - Logs: `journalctl -u rag-backend -u rag-ui -f`
 
 ## 5. Rollback
