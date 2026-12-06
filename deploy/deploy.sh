@@ -37,3 +37,10 @@ for _ in $(seq 1 30); do
   sleep 2
 done
 ps -eo rss,cmd --sort=-rss | head -8
+
+# pip/npm/next build fill several GB of page cache. It is reclaimable, but the
+# dalang.io dashboard counts it as used memory, so release it after the build.
+echo "== release build page cache"
+sync
+echo 1 > /proc/sys/vm/drop_caches 2>/dev/null || echo "(drop_caches not permitted; cache will age out)"
+free -m
