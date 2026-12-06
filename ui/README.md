@@ -16,6 +16,19 @@ bun dev
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
+## Production (low memory)
+
+The build uses `output: "standalone"`, so production runs as a single small Node process (`node server.js`) with no `next dev` or `next start`.
+
+```bash
+NEXT_PUBLIC_API_URL=http://localhost:8000 npm run build   # build also copies public/ and .next/static
+npm start                                                  # runs node .next/standalone/server.js on port 3000
+```
+
+- `NEXT_PUBLIC_API_URL` is inlined at build time. Set it to the backend URL before building.
+- The backend CORS allows only `http://localhost:3000`, so keep the default port (or add the new origin to `backend/app/main.py`).
+- Port and host can be changed with `PORT=... HOSTNAME=... npm start`.
+
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
