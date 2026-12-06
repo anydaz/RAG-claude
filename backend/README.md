@@ -13,7 +13,7 @@ FastAPI backend for the RAG-powered professional chatbot.
    ```bash
    cp .env.example .env
    ```
-   Open `.env` and set your `ANTHROPIC_API_KEY`.
+   Open `.env` and set your `DEEPSEEK_API_KEY` (optionally `DEEPSEEK_MODEL`).
 
 3. Add documents (PDF or DOCX) to the `/data` folder at the project root.
 

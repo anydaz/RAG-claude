@@ -117,7 +117,7 @@ guardrail_node   — keyword-based scope check (blocks politics, entertainment, 
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `ANTHROPIC_API_KEY` | — | Required. Claude API key. |
+| `DEEPSEEK_API_KEY` | — | Required. DeepSeek API key (LLM via `langchain-openai`). |
 | `DATA_PATH` | `../data` | Directory containing PDF/DOCX source documents. |
 
 ## Frontend Structure
@@ -184,6 +184,7 @@ Tests live in `backend/tests/`. Configuration is in `backend/pytest.ini`.
 | `tests/test_ingestion_service.py` | `chunk_documents()` and `load_documents()` unit tests |
 | `tests/test_guardrail.py` | `_classify_node` intent classification and routing (LLM mocked) |
 | `tests/test_document_repository.py` | BM25 `add_documents`, `clear`, `query`, and `count` |
+| `tests/test_rag_service.py` | Context budget and recall regression on the real `data/` documents |
 | `tests/test_api.py` | FastAPI endpoint integration tests (ChatService fully mocked) |
 | `tests/conftest.py` | Shared fixtures (`mock_chat_service`, `test_client`) |
 

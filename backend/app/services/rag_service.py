@@ -1,6 +1,10 @@
 from app.repositories.document_repository import DocumentRepository
 from app.services import ingestion_service
 
+# Roughly 6k tokens. The whole current corpus fits, so every chunk is sent;
+# BM25 ranking only decides what gets dropped if the documents outgrow this.
+MAX_CONTEXT_CHARS = 24_000
+
 
 class RAGService:
     def __init__(self, document_repo: DocumentRepository):
@@ -19,6 +23,14 @@ class RAGService:
         self._document_repo.add_documents(texts, metadatas, ids)
         return len(chunks)
 
-    def retrieve(self, query: str, n_results: int = 5) -> list[str]:
-        results = self._document_repo.query(query, n_results=n_results)
-        return [r["text"] for r in results]
+    def retrieve(self, query: str, max_chars: int = MAX_CONTEXT_CHARS) -> list[str]:
+        """Return the best-ranked chunks that fit within max_chars."""
+        results = self._document_repo.query(query, n_results=self._document_repo.count())
+        selected: list[str] = []
+        used = 0
+        for r in results:
+            used += len(r["text"])
+            if used > max_chars:
+                break
+            selected.append(r["text"])
+        return selected
