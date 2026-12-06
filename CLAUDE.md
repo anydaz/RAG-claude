@@ -225,7 +225,3 @@ New meetings are created through an interactive form the calendar agent renders 
 The OpenUI language prompt the agent uses (`backend/app/agents/prompts/openui_meeting.md`) is generated from the UI
 library. After changing `meetingLibrary.tsx`, run `cd ui && npm run openui:prompt`; `openuiPrompt.test.ts` fails if they drift.
 Install UI deps with `OPENUI_TELEMETRY_DISABLED=1` to skip OpenUI's install-time telemetry.
-
-
-<!-- BEGIN MULTICA-RUNTIME (auto-managed; do not edit) -->
-<!-- MULTICA-RUNTIME original-boundary: "\n" -->
