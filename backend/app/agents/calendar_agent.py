@@ -1,32 +1,29 @@
-import os
+import logging
 from typing import List
 
-from google.auth.transport.requests import Request
-from google.oauth2.credentials import Credentials
 from langchain_core.messages import ToolMessage
 
 from app.llm import build_llm, to_lc_messages
+from app.repositories.google_credentials_repository import CalendarAuthError, credentials_repository
 
-_BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-_TOKEN_PATH = os.path.join(_BACKEND_DIR, "token.json")
-_CALENDAR_SCOPES = ["https://www.googleapis.com/auth/calendar"]
+logger = logging.getLogger(__name__)
+
+AUTH_ERROR_REPLY = (
+    "I can't reach the calendar right now because its Google authorization has expired. "
+    "Please ask the site owner to re-connect the calendar."
+)
 
 
 class CalendarAgent:
     def __init__(self):
         self._llm = None
+        self._creds = None
         self._tool_map: dict = {}
 
-    def _build_llm(self):
+    def _build_llm(self, creds):
         # Imported lazily: the Google toolkit is heavy and only needed for calendar requests.
         from langchain_google_community.calendar.toolkit import CalendarToolkit
         from langchain_google_community.calendar.utils import build_calendar_service
-
-        creds = None
-        if os.path.exists(_TOKEN_PATH):
-            creds = Credentials.from_authorized_user_file(_TOKEN_PATH, _CALENDAR_SCOPES)
-            if creds.expired and creds.refresh_token:
-                creds.refresh(Request())
 
         api_resource = build_calendar_service(credentials=creds)
         toolkit = CalendarToolkit(api_resource=api_resource)
@@ -35,12 +32,19 @@ class CalendarAgent:
         return build_llm().bind_tools(tools)
 
     def _get_llm(self):
-        if self._llm is None:
-            self._llm = self._build_llm()
+        creds = credentials_repository.get()
+        # Rebuild only when token.json was replaced on disk (new credentials object).
+        if creds is not self._creds:
+            self._llm = self._build_llm(creds)
+            self._creds = creds
         return self._llm
 
     def run(self, messages: List[dict]) -> str:
-        llm = self._get_llm()
+        try:
+            llm = self._get_llm()
+        except CalendarAuthError as e:
+            logger.error(f"Calendar unavailable: {e}")
+            return AUTH_ERROR_REPLY
 
         lc_messages = to_lc_messages(messages)
 

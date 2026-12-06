@@ -36,3 +36,21 @@ FastAPI backend for the RAG-powered professional chatbot.
 | `POST` | `/chat` | Send a message, receive a professional response |
 | `POST` | `/ingest` | Re-index documents from the data folder (replaces the current index) |
 | `GET` | `/health` | Health check |
+
+## Google Calendar
+
+The calendar features read an OAuth token from `backend/token.json` (override with `GOOGLE_TOKEN_PATH`).
+The app refreshes the access token itself on every calendar call and writes it back, and it re-reads
+the file whenever it changes on disk — so no restart or cron job is needed.
+
+If the calendar replies that its authorization has expired, the **refresh token** itself was rejected
+by Google (revoked, OAuth client deleted, or the consent screen is in *Testing* mode, which expires
+refresh tokens after 7 days). Refreshing can't fix that; re-authorize instead:
+
+```bash
+# on a headless VPS, first: ssh -L 8765:localhost:8765 <vps>
+python -m app.tasks.authorize_calendar   # needs credentials.json (OAuth client) in backend/
+```
+
+To stop the 7-day expiry for good, publish the OAuth consent screen ("In production") in Google Cloud Console.
+To check the token from cron or a health probe: `python -m app.tasks.token_refresh_task` (exits 1 on failure).
