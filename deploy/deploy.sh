@@ -14,7 +14,7 @@ backend/venv/bin/pip install --quiet --no-cache-dir -r backend/requirements.txt
 
 echo "== ui: build with NEXT_PUBLIC_API_URL=$PUBLIC_URL/api"
 cd ui
-npm ci --no-audit --no-fund
+OPENUI_TELEMETRY_DISABLED=1 npm ci --no-audit --no-fund   # skip OpenUI install telemetry
 NEXT_PUBLIC_API_URL="$PUBLIC_URL/api" npm run build
 cd "$APP_DIR"
 
